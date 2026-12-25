@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Install/update the Print app on a Debian 13 Chromebook.
+# Install/update PrintNow on a Debian 13 Chromebook.
 # Run from a checkout:  sudo ./deploy/install.sh
 # Useful overrides: PRINTER_QUEUE, DEFAULT_PAPER, APP_NAME.
 
@@ -20,10 +20,10 @@ fi
 APP_USER="printapp"
 CONFIG_DIR="/etc/print-app"
 ENV_FILE="$CONFIG_DIR/print-app.env"
-TLS_DIR="$CONFIG_DIR/tls"
 SERVICE_NAME="print-app"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 DATA_DIR="/var/lib/print-app/data"
+LOCAL_HOSTNAME="printnow"
 
 apt_updated=0
 apt_refresh() {
@@ -65,8 +65,6 @@ if ! command -v npm >/dev/null 2>&1; then
 fi
 need_command pdftoppm poppler-utils
 need_command unzip unzip
-need_command curl curl ca-certificates
-need_command openssl openssl
 if ! command -v fc-list >/dev/null 2>&1; then
   install_packages fontconfig
 fi
@@ -76,6 +74,10 @@ if ! command -v soffice >/dev/null 2>&1; then
 fi
 if ! fc-list 2>/dev/null | grep -qi 'DejaVu Sans'; then
   install_packages fonts-dejavu-core
+fi
+if [ ! -x /usr/sbin/avahi-daemon ] && ! command -v avahi-daemon >/dev/null 2>&1; then
+  echo "Installing Avahi (mDNS for printnow.local)..."
+  install_packages avahi-daemon avahi-utils
 fi
 
 NODE_BIN="${NODE_BIN:-$(command -v node)}"
@@ -116,11 +118,7 @@ if ! id -u "$APP_USER" >/dev/null 2>&1; then
 fi
 install -d -o "$APP_USER" -g "$APP_USER" -m 0750 /var/lib/print-app
 install -d -o "$APP_USER" -g "$APP_USER" -m 0750 /var/lib/print-app/data
-# The service user must be able to traverse this directory to read the TLS files.
 install -d -m 0750 -o root -g "$APP_USER" "$CONFIG_DIR"
-chown root:"$APP_USER" "$CONFIG_DIR"
-chmod 0750 "$CONFIG_DIR"
-install -d -m 0750 -o root -g "$APP_USER" "$TLS_DIR"
 
 echo "Installing application files to $APP_DIR..."
 rm -rf "$APP_DIR"
@@ -139,30 +137,50 @@ echo "Installing production Node dependencies..."
   npm ci --omit=dev --no-audit --no-fund
 )
 
-if [ ! -f "$ENV_FILE" ]; then
+if [ -f "$ENV_FILE" ]; then
+  echo "Updating existing $ENV_FILE for HTTP on port 80..."
+  if grep -q '^PORT=' "$ENV_FILE"; then
+    sed -i 's/^PORT=.*/PORT=80/' "$ENV_FILE"
+  else
+    printf '\nPORT=80\n' >> "$ENV_FILE"
+  fi
+  sed -i -e '/^HTTP_PORT=/d' -e '/^TLS_CERT_PATH=/d' -e '/^TLS_KEY_PATH=/d' "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+else
   cat > "$ENV_FILE" <<EOF
-# Print app configuration. Edit and run: sudo systemctl restart print-app
+# PrintNow configuration. Edit and run: sudo systemctl restart print-app
 NODE_ENV=production
 HOST=0.0.0.0
-PORT=443
-HTTP_PORT=80
+PORT=80
 DATA_DIR=$DATA_DIR
 APP_NAME=$APP_NAME
 DEFAULT_PAPER=$DEFAULT_PAPER
 PRINTER_QUEUE=$PRINTER_QUEUE
-TLS_CERT_PATH=$TLS_DIR/fullchain.pem
-TLS_KEY_PATH=$TLS_DIR/key.pem
 LOG_LEVEL=info
 EOF
   chmod 600 "$ENV_FILE"
   echo "Wrote $ENV_FILE"
-else
-  echo "Keeping existing $ENV_FILE (edit it manually if the printer queue or app name changed)"
 fi
+
+# Publish this machine on the LAN as printnow.local via Avahi/mDNS.
+if [ "$(hostname)" != "$LOCAL_HOSTNAME" ]; then
+  echo "Setting hostname to $LOCAL_HOSTNAME (mDNS: $LOCAL_HOSTNAME.local)..."
+  hostnamectl set-hostname "$LOCAL_HOSTNAME" 2>/dev/null || {
+    hostname "$LOCAL_HOSTNAME"
+    printf '%s\n' "$LOCAL_HOSTNAME" > /etc/hostname
+  }
+fi
+if ! grep -qE '^[[:space:]]*127\.0\.1\.1[[:space:]]+printnow([[:space:]]|$)' /etc/hosts; then
+  printf '127.0.1.1 printnow\n' >> /etc/hosts
+fi
+systemctl enable avahi-daemon >/dev/null 2>&1 || true
+systemctl restart avahi-daemon
 
 sed "s|__NODE_BIN__|$NODE_BIN|g" "$SCRIPT_DIR/print-app.service" > "$SERVICE_FILE"
 chmod 0644 "$SERVICE_FILE"
 systemctl daemon-reload
+systemctl enable "$SERVICE_NAME" >/dev/null
+systemctl restart "$SERVICE_NAME"
 
 if [ -z "$PRINTER_QUEUE" ]; then
   echo
@@ -170,16 +188,10 @@ if [ -z "$PRINTER_QUEUE" ]; then
   echo "         Add a printer in CUPS, or set PRINTER_QUEUE in $ENV_FILE."
 fi
 
-if [ -f "$TLS_DIR/fullchain.pem" ] && [ -f "$TLS_DIR/key.pem" ]; then
-  systemctl enable "$SERVICE_NAME" >/dev/null
-  systemctl restart "$SERVICE_NAME"
-  echo "Print app restarted."
-  echo "Check it with: systemctl status $SERVICE_NAME"
-else
-  echo
-  echo "Almost done. Next, request the HTTPS certificate for your domain:"
-  echo "  sudo DOMAIN=print.example.com ACME_EMAIL=you@example.com ACME_DNS=dns_cf \\"
-  echo "       CF_Token=YOUR_TOKEN $SCRIPT_DIR/setup-tls.sh"
-  echo
-  echo "See README.md for the DNS A record + DHCP reservation steps."
-fi
+echo
+echo "PrintNow is running."
+echo "Open this on a phone or tablet on the home Wi-Fi:"
+echo "  http://$LOCAL_HOSTNAME.local/"
+echo
+echo "Check it with: systemctl status $SERVICE_NAME"
+echo "If the .local name does not resolve, the Chromebook's current IP is: $(hostname -I 2>/dev/null | awk '{print $1}')"

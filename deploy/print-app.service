@@ -1,8 +1,8 @@
 [Unit]
-Description=Print web app for the home printer
+Description=PrintNow web app for the home printer
 Documentation=file:///opt/print-app/README.md
-After=network-online.target cups.service
-Wants=network-online.target
+After=network-online.target avahi-daemon.service cups.service
+Wants=network-online.target avahi-daemon.service
 
 [Service]
 Type=simple
@@ -12,12 +12,11 @@ WorkingDirectory=/opt/print-app
 EnvironmentFile=/etc/print-app/print-app.env
 Environment=HOME=/var/lib/print-app
 ExecStart=__NODE_BIN__ server.js
-ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=2
 TimeoutStopSec=10
 
-# Bind :80 and :443 as the unprivileged printapp user.
+# Bind :80 as the unprivileged printapp user.
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 NoNewPrivileges=true

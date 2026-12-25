@@ -30,22 +30,13 @@ function readBool(env, name, fallback) {
 }
 
 export function loadConfig(env = process.env) {
-  const tlsKeyPath = env.TLS_KEY_PATH ? path.resolve(env.TLS_KEY_PATH) : '';
-  const tlsCertPath = env.TLS_CERT_PATH ? path.resolve(env.TLS_CERT_PATH) : '';
-  if (Boolean(tlsKeyPath) !== Boolean(tlsCertPath)) {
-    throw new Error('TLS_KEY_PATH and TLS_CERT_PATH must be set together');
-  }
-  const tls = Boolean(tlsKeyPath);
-
   const defaultPaper = normalizePaper(env.DEFAULT_PAPER || 'A4');
   if (!defaultPaper) {
     throw new Error(`Invalid DEFAULT_PAPER: expected one of ${PAPER_SIZES.join(', ')}`);
   }
 
   const host = env.HOST || '0.0.0.0';
-  const port = readInt(env, 'PORT', tls ? 443 : 8080, { min: 0, max: 65535 });
-  let httpPort = readInt(env, 'HTTP_PORT', tls ? 80 : 0, { min: 0, max: 65535 });
-  if (httpPort === port) httpPort = 0;
+  const port = readInt(env, 'PORT', 8080, { min: 0, max: 65535 });
 
   const dataDir = path.resolve(env.DATA_DIR || path.join(PROJECT_ROOT, 'data'));
   const maxUploadMb = readInt(env, 'MAX_UPLOAD_MB', 50, { min: 1, max: 500 });
@@ -53,10 +44,6 @@ export function loadConfig(env = process.env) {
   return {
     host,
     port,
-    httpPort,
-    tls,
-    tlsKeyPath,
-    tlsCertPath,
     appName: env.APP_NAME || 'Print',
     defaultPaper,
     dataDir,
@@ -87,8 +74,6 @@ export function describeConfig(config) {
   return {
     host: config.host,
     port: config.port,
-    httpPort: config.httpPort,
-    tls: config.tls,
     appName: config.appName,
     defaultPaper: config.defaultPaper,
     printerQueue: config.printerQueue || null,

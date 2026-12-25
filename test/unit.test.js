@@ -69,17 +69,13 @@ test('parsePrinterState handles CUPS lpstat lines', () => {
   assert.equal(parsePrinterState('lpstat: Unknown printer').state, 'unknown');
 });
 
-test('loadConfig requires TLS key and cert together', () => {
-  assert.throws(() => loadConfig({ TLS_KEY_PATH: '/tmp/key' }), /set together/);
+test('loadConfig defaults to HTTP on port 8080 and accepts PORT overrides', () => {
   assert.throws(() => loadConfig({ DEFAULT_PAPER: 'A3' }), /DEFAULT_PAPER/);
-  const config = loadConfig({ PORT: '9000' });
-  assert.equal(config.port, 9000);
-  assert.equal(config.tls, false);
-  const tlsConfig = loadConfig({
-    TLS_KEY_PATH: '/tmp/key.pem',
-    TLS_CERT_PATH: '/tmp/cert.pem',
-  });
-  assert.equal(tlsConfig.port, 443);
-  assert.equal(tlsConfig.httpPort, 80);
-  assert.equal(tlsConfig.tls, true);
+  const defaults = loadConfig({});
+  assert.equal(defaults.port, 8080);
+  assert.equal(defaults.host, '0.0.0.0');
+  assert.equal(defaults.appName, 'Print');
+  const config = loadConfig({ PORT: '80', APP_NAME: 'PrintNow' });
+  assert.equal(config.port, 80);
+  assert.equal(config.appName, 'PrintNow');
 });

@@ -21,9 +21,6 @@ function securityHeaders(req, res, next) {
     'Content-Security-Policy',
     "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
   );
-  if (req.secure) {
-    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
-  }
   next();
 }
 
