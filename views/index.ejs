@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title><%= appName %></title>
+  <meta name="description" content="Print documents to the home printer.">
+  <meta name="theme-color" content="#1f5eff">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="<%= appName %>">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body class="app-body">
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="<%= appName %> home">
+        <img class="brand-mark" src="/icons/icon-192.png" alt="" width="36" height="36">
+        <span><%= appName %></span>
+      </a>
+    </header>
+
+    <main id="app-main" class="app-main">
+      <section class="screen" id="screen-home" data-screen="home">
+        <div class="hero">
+          <p class="eyebrow">Welcome</p>
+          <h1>What would you like to print?</h1>
+          <p class="lede">Choose a PDF or Word document, or type and paste some text.</p>
+        </div>
+
+        <div class="home-actions">
+          <button type="button" class="btn btn-primary btn-xl btn-file" id="choose-file-btn">
+            <span class="btn-plus" aria-hidden="true">+</span>
+            <span>Choose a document</span>
+          </button>
+          <input
+            type="file"
+            id="file-input"
+            class="sr-only"
+            tabindex="-1"
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          >
+          <button type="button" class="btn btn-secondary btn-xl" id="open-text-btn">Type or paste text</button>
+        </div>
+
+        <p class="home-note">PDF or Word (.docx) up to <%= maxUploadMb %> MB</p>
+
+        <div class="printer-chip" id="printer-chip" data-state="loading" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="printer-chip-text">Checking printer…</span>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-text" data-screen="text" hidden>
+        <div class="screen-head">
+          <button type="button" class="btn btn-ghost" id="text-back-btn">← Back</button>
+        </div>
+        <div class="hero compact">
+          <h1>Type or paste text</h1>
+          <p class="lede">We will turn your text into a document you can check before printing.</p>
+        </div>
+        <div class="card text-card">
+          <label class="sr-only" for="text-input">Text to print</label>
+          <textarea id="text-input" class="text-area" rows="12" placeholder="Paste or type your text here." spellcheck="false" autocapitalize="sentences"></textarea>
+          <p id="text-error" class="form-error" role="alert" hidden></p>
+          <div class="text-actions">
+            <p class="field-hint">Plain text only. It will be printed in black on white paper.</p>
+            <button type="button" class="btn btn-primary btn-lg" id="text-continue-btn">Continue</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen center-screen" id="screen-preparing" data-screen="preparing" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <h1 id="preparing-title">Getting your document ready…</h1>
+        <p id="preparing-detail" class="lede">This will only take a moment.</p>
+        <p class="sr-only" role="status" aria-live="polite">Preparing your document</p>
+      </section>
+
+      <section class="screen" id="screen-preview" data-screen="preview" hidden>
+        <div class="screen-head">
+          <button type="button" class="btn btn-ghost" id="preview-back-btn">← Start over</button>
+        </div>
+        <div class="preview-grid">
+          <article class="preview-panel card">
+            <div class="preview-frame">
+              <img id="preview-img" alt="Preview of the first page" decoding="async">
+            </div>
+            <div class="doc-meta">
+              <h1 id="doc-name" class="doc-name"></h1>
+              <p id="doc-pages" class="doc-pages"></p>
+            </div>
+          </article>
+
+          <section class="settings-panel card" aria-label="Print settings">
+            <div class="setting-row">
+              <div>
+                <div class="setting-label" id="copies-label">Copies</div>
+                <div class="setting-hint">How many copies</div>
+              </div>
+              <div class="stepper" role="group" aria-labelledby="copies-label">
+                <button type="button" class="stepper-btn" id="copies-minus" aria-label="Fewer copies">−</button>
+                <output class="stepper-value" id="copies-value" aria-live="polite">1</output>
+                <button type="button" class="stepper-btn" id="copies-plus" aria-label="More copies">+</button>
+              </div>
+            </div>
+
+            <details class="more-options" id="more-options">
+              <summary>More options</summary>
+              <div class="more-options-body">
+                <label class="field" for="paper-select">
+                  <span class="field-label">Paper size</span>
+                  <select id="paper-select" class="select"></select>
+                </label>
+                <label class="field" for="pages-input">
+                  <span class="field-label">Pages</span>
+                  <input
+                    id="pages-input"
+                    class="text-input single-line"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="All pages"
+                    aria-describedby="pages-hint"
+                  >
+                </label>
+                <p id="pages-hint" class="field-hint">Example: 1-3 or 5</p>
+              </div>
+            </details>
+
+            <p id="form-error" class="form-error" role="alert" hidden></p>
+            <button type="button" class="btn btn-primary btn-xl btn-block" id="print-btn">Print</button>
+          </section>
+        </div>
+      </section>
+
+      <section class="screen center-screen" id="screen-printing" data-screen="printing" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <h1 id="printing-title">Printing…</h1>
+        <p id="printing-detail" class="lede">Sending your document to the printer.</p>
+        <p id="printing-error" class="form-error" role="alert" hidden></p>
+        <button type="button" class="btn btn-secondary btn-lg" id="cancel-btn">Cancel</button>
+      </section>
+
+      <section class="screen center-screen" id="screen-done" data-screen="done" hidden>
+        <div class="result-mark result-mark-done" aria-hidden="true">✓</div>
+        <h1>Done!</h1>
+        <p class="lede">Your document is printed.</p>
+        <button type="button" class="btn btn-primary btn-xl" id="another-btn">Print another</button>
+      </section>
+
+      <section class="screen center-screen" id="screen-error" data-screen="error" hidden>
+        <div class="result-mark result-mark-error" aria-hidden="true">!</div>
+        <h1 id="error-title">Something went wrong</h1>
+        <p id="error-message" class="lede" role="alert"></p>
+        <button type="button" class="btn btn-primary btn-xl" id="retry-btn">Start again</button>
+      </section>
+    </main>
+  </div>
+
+  <noscript>
+    <p class="noscript">This app needs JavaScript to prepare and print documents.</p>
+  </noscript>
+  <script src="/app.js" defer></script>
+</body>
+</html>
