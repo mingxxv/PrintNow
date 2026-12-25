@@ -1,6 +1,6 @@
-# Print
+# PrintNow
 
-A small local PWA for printing **PDFs**, **Word (.docx)** documents, and **pasted text** from a phone, tablet, or computer to a USB printer attached to a Debian Chromebook.
+PrintNow is a small local PWA for printing **PDFs**, **Word (.docx)** documents, and **pasted text** from a phone, tablet, or computer to a USB printer attached to a Debian Chromebook.
 
 It was built around an HP LaserJet Pro MFP M28w, CUPS, and a low-power Chromebook: big touch targets, plain-language screens, no accounts, and no front-end build step.
 
@@ -58,7 +58,7 @@ Not supported on purpose: photos/images, color (the M28w is mono), manual duplex
 From the repository checkout on the Chromebook:
 
 ```bash
-cd ~/Fuckprinter        # wherever the repo lives
+cd ~/PrintNow        # wherever the repo lives
 sudo ./deploy/install.sh
 ```
 
@@ -115,7 +115,7 @@ sudo journalctl -u print-app -n 50 --no-pager
 
 - **iPhone / iPad:** open `https://print.example.com/` in **Safari** → Share → **Add to Home Screen**.
 - **Android:** open it in **Chrome** → menu → **Install app** (or **Add to Home screen**).
-- Launch it from the **Print** icon once to check it opens without browser controls and shows “Printer ready”.
+- Launch it from the **Print** icon once to check it opens without browser controls and shows “Printer ready”. The default home-screen label is **Print**; set `APP_NAME=PrintNow` if you want it to match the project name.
 
 Some routers have “DNS rebinding protection” that blocks public names resolving to private IPs; if the page will not load on a phone, disable that protection for this domain or add the A record to the router’s local DNS.
 
